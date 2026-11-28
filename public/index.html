@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Task Board</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f4f6;color:#1f2937}
+main{max-width:1000px;margin:0 auto;padding:24px 16px}
+h1{margin:0 0 16px;font-size:1.6rem}
+form{display:flex;gap:8px;margin-bottom:20px}
+input{flex:1;padding:10px 12px;border:1px solid #d1d5db;border-radius:8px;font-size:1rem}
+button{cursor:pointer;border:0;border-radius:8px;background:#3b5bdb;color:#fff;padding:10px 16px;font-size:.95rem}
+button:disabled{opacity:.5}
+#err{color:#b91c1c;background:#fee2e2;padding:10px;border-radius:8px;margin-bottom:16px}
+#err[hidden]{display:none}
+.board{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+@media(max-width:700px){.board{grid-template-columns:1fr}}
+.col{background:#e5e7eb;border-radius:12px;padding:12px;min-height:160px}
+.col.over{outline:2px dashed #3b5bdb}
+.col h2{font-size:.85rem;text-transform:uppercase;letter-spacing:.06em;color:#4b5563;margin:0 0 10px;display:flex;justify-content:space-between}
+.card{background:#fff;border-radius:8px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.08);cursor:grab}
+.card .btns{margin-top:8px;display:flex;gap:6px}
+.card button{background:#e5e7eb;color:#374151;padding:4px 10px;font-size:.8rem}
+.msg{color:#6b7280;font-size:.9rem;text-align:center;padding:12px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Task Board</h1>
+<form id="f"><input id="t" placeholder="Add a new task…" required maxlength="200"><button id="add">Add</button></form>
+<div id="err" hidden></div>
+<div class="board" id="board"></div>
+</main>
+<script>
+const COLS=[['todo','To Do'],['in_progress','In Progress'],['done','Done']];
+let tasks=[],loading=true;
+const board=document.getElementById('board'),err=document.getElementById('err');
+function showErr(m){err.textContent=m;err.hidden=!m}
+async function api(p,o){
+  const r=await fetch('/api'+p,o);
+  if(!r.ok)throw new Error('Request failed ('+r.status+')');
+  return r.json();
+}
+function render(){
+  board.innerHTML='';
+  COLS.forEach(([s,label],ci)=>{
+    const list=tasks.filter(t=>t.status===s);
+    const col=document.createElement('div');col.className='col';
+    const h=document.createElement('h2');h.innerHTML='<span></span><span>'+list.length+'</span>';
+    h.firstChild.textContent=label;col.appendChild(h);
+    col.ondragover=e=>{e.preventDefault();col.classList.add('over')};
+    col.ondragleave=()=>col.classList.remove('over');
+    col.ondrop=e=>{e.preventDefault();col.classList.remove('over');move(+e.dataTransfer.getData('text/plain'),s)};
+    if(loading){col.insertAdjacentHTML('beforeend','<div class="msg">Loading…</div>')}
+    else if(!list.length){col.insertAdjacentHTML('beforeend','<div class="msg">No tasks</div>')}
+    list.forEach(t=>{
+      const c=document.createElement('div');c.className='card';c.draggable=true;
+      c.ondragstart=e=>e.dataTransfer.setData('text/plain',t.id);
+      const p=document.createElement('div');p.textContent=t.title;c.appendChild(p);
+      const b=document.createElement('div');b.className='btns';
+      if(ci>0){const x=document.createElement('button');x.textContent='← '+COLS[ci-1][1];x.onclick=()=>move(t.id,COLS[ci-1][0]);b.appendChild(x)}
+      if(ci<2){const x=document.createElement('button');x.textContent=COLS[ci+1][1]+' →';x.onclick=()=>move(t.id,COLS[ci+1][0]);b.appendChild(x)}
+      c.appendChild(b);col.appendChild(c);
+    });
+    board.appendChild(col);
+  });
+}
+async function move(id,status){
+  const t=tasks.find(x=>x.id===id);
+  if(!t||t.status===status)return;
+  try{
+    const u=await api('/tasks/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({status})});
+    t.status=u.status;showErr('');render();
+  }catch(e){showErr('Could not move task. '+e.message)}
+}
+document.getElementById('f').onsubmit=async e=>{
+  e.preventDefault();
+  const i=document.getElementById('t'),btn=document.getElementById('add');
+  const title=i.value.trim();if(!title)return;
+  btn.disabled=true;
+  try{
+    const t=await api('/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
+    tasks.push(t);i.value='';showErr('');render();
+  }catch(e){showErr('Could not add task. '+e.message)}
+  btn.disabled=false;
+};
+async function load(){
+  render();
+  try{tasks=await api('/tasks');showErr('')}
+  catch(e){showErr('Could not load tasks. '+e.message)}
+  loading=false;render();
+}
+load();
+</script>
+</body>
+</html>

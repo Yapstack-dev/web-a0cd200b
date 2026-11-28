@@ -1,2 +1,11 @@
-# web-a0cd200b
-A single page with three columns labelled To Do, In Progress and Done, each listing its tasks as cards. An input at the top adds a new task to the To Do column. Each card can be dragged to another column or moved with a button. The page loads all tasks from GET /tasks on open, calls POST /tasks to a
+# web
+
+A three-column task board (To Do, In Progress, Done). Add tasks with the input at the top; move cards by dragging them or with the buttons on each card.
+
+The server serves `public/` and forwards `/api/*` to the API at `API_URL` (prefix stripped). It uses `GET /tasks`, `POST /tasks` and `PATCH /tasks/{id}`.
+
+## Run
+
+    API_URL=http://localhost:4000 npm start
+
+Environment: `PORT` (default 3000), `API_URL` (base URL of the task API). `GET /health` returns `{ "ok": true }`.
